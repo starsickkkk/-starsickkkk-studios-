@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080510">
+<title>ST⭐RSICKKKK STUDIOS — CELESTIAL DAW</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#080510;
+color:#fff;
+font-family:Arial,sans-serif;
+overflow-x:hidden
+}
+header{
+padding:22px;
+background:linear-gradient(120deg,#160b2c,#080510);
+border-bottom:1px solid #49306d;
+display:flex;
+justify-content:space-between;
+align-items:center
+}
+.logo{font-weight:900;letter-spacing:2px;color:#c6a4ff}
+.logo span{color:#fff}
+button{
+background:#26133f;
+color:white;
+border:1px solid #8055bd;
+padding:12px 17px;
+border-radius:10px;
+cursor:pointer;
+margin:4px
+}
+button:active{background:#7545ad}
+main{padding:18px;max-width:1200px;margin:auto}
+h1{font-size:30px}
+h2{color:#c6a4ff}
+.panel{
+background:linear-gradient(145deg,#191027,#0e0a18);
+border:1px solid #382653;
+padding:18px;
+border-radius:15px;
+margin:15px 0
+}
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+gap:10px
+}
+input,select{
+background:#090611;
+color:white;
+border:1px solid #604181;
+padding:10px;
+border-radius:8px;
+max-width:100%
+}
+.track{
+display:flex;
+justify-content:space-between;
+align-items:center;
+background:#211632;
+padding:12px;
+margin:8px 0;
+border-radius:9px
+}
+#visualizer{
+width:100%;
+height:100px;
+background:#090611;
+border-radius:10px
+}
+textarea{
+width:100%;
+min-height:100px;
+background:#090611;
+color:white;
+border:1px solid #604181;
+border-radius:8px;
+padding:12px
+}
+footer{text-align:center;padding:30px;color:#9986b5}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">ST⭐RSICKKKK <span>STUDIOS</span></div>
+<button onclick="toggleFullscreen()">⛶</button>
+</header>
+<main>
+<h1>WELCOME TO THE CELESTIAL DIMENSION.</h1>
+<p>Your music. Your universe. Your studio.</p>
+<section class="panel">
+<h2>🎛️ Studio Dashboard</h2>
+<div class="grid">
+<button onclick="newProject()">＋ New Project</button>
+<button onclick="saveProject()">💾 Save Project</button>
+<button onclick="document.getElementById('audioFile').click()">📂 Import Audio</button>
+<button onclick="addTrack()">＋ Add Track</button>
+<input type="file" id="audioFile" accept="audio/*" hidden onchange="importAudio(event)">
+</div>
+<p id="projectName">Untitled Project</p>
+<input id="rename" placeholder="Project name">
+<button onclick="renameProject()">Rename</button>
+</section>
+<section class="panel">
+<h2>🎚️ Transport</h2>
+<button onclick="playAudio()">▶ Play</button>
+<button onclick="stopAudio()">■ Stop</button>
+<button onclick="toggleRecord()">🔴 Record</button>
+<br><br>
+BPM: <input type="number" id="bpm" value="140" min="40" max="300">
+<button onclick="metronome()">Metronome</button>
+<p id="status">Studio ready.</p>
+<canvas id="visualizer"></canvas>
+</section>
+<section class="panel">
+<h2>🎹 Piano Keyboard</h2>
+<div class="grid" id="keys"></div>
+<p>Tap keys to play notes.</p>
+</section>
+<section class="panel">
+<h2>🥁 Drum Sequencer</h2>
+<div id="sequencer"></div>
+<button onclick="playDrums()">▶ Play Pattern</button>
+<button onclick="stopDrums()">■ Stop Pattern</button>
+</section>
+<section class="panel">
+<h2>🎵 Tracks</h2>
+<div id="tracks"></div>
+</section>
+<section class="panel">
+<h2>🎧 Mixer</h2>
+<label>Master Volume</label>
+<input type="range" min="0" max="100" value="75" id="volume">
+</section>
+<section class="panel">
+<h2>✨ CELESTIAL AI</h2>
+<p>Your built-in production assistant.</p>
+<textarea id="aiInput" placeholder="Ask about chords, melodies, drums, mixing or production..."></textarea>
+<button onclick="askAI()">Ask CELESTIAL</button>
+<p id="aiResponse"></p>
+</section>
+<section class="panel">
+<h2>📤 Export Studio</h2>
+<button onclick="exportProject()">Export Project Backup</button>
+</section>
+</main>
+<footer>ST⭐RSICKKKK STUDIOS · ENTER THE CELESTIAL DIMENSION</footer>
+<script>
+let ctx;
+let master;
+let tracks=[];
+let recorder;
+let recordingChunks=[];
+let mediaStream;
+let drumTimer=null;
+let drumStep=0;
+let drumPatterns=[[],[],[]];
+function audio(){
+if(!ctx){
+ctx=new(window.AudioContext||window.webkitAudioContext)();
+master=ctx.createGain();
+master.gain.value=.75;
+master.connect(ctx.destination);
+}
+if(ctx.state==="suspended")ctx.resume();
+return ctx;
+}
+function tone(freq,duration=.35,type="sawtooth"){
+const c=audio();
+const osc=c.createOscillator();
+const gain=c.createGain();
+osc.type=type;
+osc.frequency.value=freq;
+gain.gain.setValueAtTime(.15,c.currentTime);
+gain.gain.exponentialRampToValueAtTime(.001,c.currentTime+duration);
+osc.connect(gain);
+gain.connect(master);
+osc.start();
+osc.stop(c.currentTime+duration);
+}
+const notes=[
+["C4",261.63],["D4",293.66],["E4",329.63],
+["F4",349.23],["G4",392],["A4",440],
+["B4",493.88],["C5",523.25]
+];
+notes.forEach(n=>{
+const b=document.createElement("button");
+b.textContent=n[0];
+b.onclick=()=>tone(n[1]);
+document.getElementById("keys").appendChild(b);
+});
+function newProject(){
+tracks=[];
+renderTracks();
+document.getElementById("projectName").textContent="Untitled Project";
+document.getElementById("status").textContent="New project created.";
+}
+function renameProject(){
+const name=document.getElementById("rename").value.trim();
+if(name)document.getElementById("projectName").textContent=name;
+}
+function addTrack(){
+tracks.push({name:"Audio Track "+(tracks.length+1),muted:false});
+renderTracks();
+}
+function renderTracks(){
+document.getElementById("tracks").innerHTML="";
+tracks.forEach((t,i)=>{
+const d=document.createElement("div");
+d.className="track";
+const label=document.createElement("span");
+label.textContent=t.name;
+const mute=document.createElement("button");
+mute.textContent=t.muted?"Unmute":"Mute";
+mute.onclick=()=>{t.muted=!t.muted;renderTracks()};
+const del=document.createElement("button");
+del.textContent="Delete";
+del.onclick=()=>{tracks.splice(i,1);renderTracks()};
+d.append(label,mute,del);
+document.getElementById("tracks").appendChild(d);
+});
+}
+function importAudio(e){
+const file=e.target.files[0];
+if(!file)return;
+const url=URL.createObjectURL(file);
+const a=new Audio(url);
+a.controls=true;
+a.style.width="100%";
+const d=document.createElement("div");
+d.className="track";
+d.appendChild(a);
+document.getElementById("tracks").appendChild(d);
+}
+function saveProject(){
+const data={
+name:document.getElementById("projectName").textContent,
+bpm:document.getElementById("bpm").value,
+tracks,
+patterns:drumPatterns
+};
+localStorage.setItem("celestialProject",JSON.stringify(data));
+document.getElementById("status").textContent="Project saved on this device.";
+}
+function exportProject(){
+const data=localStorage.getItem("celestialProject")||"{}";
+const blob=new Blob([data],{type:"application/json"});
+download(blob,"celestial-project.json");
+}
+function download(blob,name){
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;a.download=name;a.click();
+URL.revokeObjectURL(url);
+}
+function playAudio(){
+audio();
+document.getElementById("status").textContent="Audio engine ready. Play notes using the keyboard.";
+}
+function stopAudio(){
+if(ctx&&ctx.state==="running")ctx.suspend();
+document.getElementById("status").textContent="Playback paused.";
+}
+async function toggleRecord(){
+try{
+if(!recorder||recorder.state==="inactive"){
+mediaStream=await navigator.mediaDevices.getUserMedia({audio:true});
+recorder=new MediaRecorder(mediaStream);
+recordingChunks=[];
+recorder.ondataavailable=e=>recordingChunks.push(e.data);
+recorder.onstop=()=>{
+const blob=new Blob(recordingChunks,{type:recorder.mimeType});
+download(blob,"celestial-recording.webm");
+mediaStream.getTracks().forEach(t=>t.stop());
+};
+recorder.start();
+document.getElementById("status").textContent="Recording...";
+}else{
+recorder.stop();
+document.getElementById("status").textContent="Recording exported.";
+}
+}catch(e){
+document.getElementById("status").textContent="Microphone unavailable or permission denied.";
+}
+}
+function metronome(){
+const bpm=Number(document.getElementById("bpm").value);
+if(bpm<40||bpm>300)return;
+tone(1000,.08,"sine");
+}
+const drumNames=["Kick","Snare","Hi-hat"];
+const seq=document.getElementById("sequencer");
+drumNames.forEach((name,row)=>{
+const d=document.createElement("div");
+d.className="track";
+const label=document.createElement("span");
+label.textContent=name;
+d.appendChild(label);
+for(let i=0;i<16;i++){
+const b=document.createElement("button");
+b.textContent="·";
+b.onclick=()=>{
+drumPatterns[row][i]=!drumPatterns[row][i];
+b.style.background=drumPatterns[row][i]?"#8055bd":"#26133f";
+};
+d.appendChild(b);
+}
+seq.appendChild(d);
+});
+function playDrums(){
+stopDrums();
+const bpm=Number(document.getElementById("bpm").value);
+drumStep=0;
+drumTimer=setInterval(()=>{
+drumPatterns.forEach((pattern,row)=>{
+if(pattern[drumStep]){
+if(row===0)tone(65,.2,"sine");
+if(row===1)tone(180,.12,"triangle");
+if(row===2)tone(900,.05,"square");
+}
+});
+drumStep=(drumStep+1)%16;
+},60000/bpm/4);
+}
+function stopDrums(){
+if(drumTimer)clearInterval(drumTimer);
+drumTimer=null;
+}
+function askAI(){
+const q=document.getElementById("aiInput").value.toLowerCase();
+let answer="Try experimenting with sounds, rhythm, and arrangement. ";
+if(q.includes("chord"))answer="Try a minor chord progression such as Am - F - C - G.";
+else if(q.includes("808")||q.includes("bass"))answer="Try tuning your 808 to your song key and leaving space for the kick.";
+else if(q.includes("drum"))answer="Start with kick placement, add snare accents, then experiment with hi-hat rhythms.";
+else if(q.includes("mix"))answer="Balance track volumes first, reduce frequency conflicts with EQ, and use gentle compression.";
+else if(q.includes("melody"))answer="Try a repeating five-note melody and experiment with octave changes.";
+document.getElementById("aiResponse").textContent=answer;
+}
+function toggleFullscreen(){
+if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();
+else document.exitFullscreen?.();
+}
+document.getElementById("volume").oninput=e=>{
+if(master)master.gain.value=e.target.value/100;
+};
+const canvas=document.getElementById("visualizer");
+const c=canvas.getContext("2d");
+function draw(){
+canvas.width=canvas.clientWidth*devicePixelRatio;
+canvas.height=100*devicePixelRatio;
+c.clearRect(0,0,canvas.width,canvas.height);
+for(let i=0;i<70;i++){
+const h=(Math.sin(Date.now()/300+i*.4)+1)*25+5;
+c.fillStyle="#a77bff";
+c.fillRect(i*canvas.width/70,canvas.height-h*devicePixelRatio,3*devicePixelRatio,h*devicePixelRatio);
+}
+requestAnimationFrame(draw);
+}
+draw();
+addTrack();
+</script>
+</body>
+</html>
